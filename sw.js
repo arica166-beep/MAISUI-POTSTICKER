@@ -2,12 +2,13 @@
    - 網頁本身：網路優先，離線時改用快取（確保一上線就拿到最新版）
    - 圖示、字型、圖片、Three.js：快取優先，背景更新
    更新網站內容時不需要改這裡；若改了快取策略，請把 VERSION 加一。 */
-const VERSION = 'v2';
+const VERSION = 'v3';
 const PAGE_CACHE = `maisui-page-${VERSION}`;
 const ASSET_CACHE = `maisui-assets-${VERSION}`;
 const PRECACHE = [
   './',
   './index.html',
+  './order.html',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -37,6 +38,8 @@ self.addEventListener('activate', (event) => {
   })());
 });
 
+const sameOriginPage = (url) => url.origin === self.location.origin;
+
 async function trim(cache) {
   const keys = await cache.keys();
   for (let i = 0; i < keys.length - MAX_ASSETS; i++) await cache.delete(keys[i]);
@@ -47,17 +50,19 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  // 網頁：網路優先
+  // 網頁：網路優先（每個頁面各自快取，例如 index.html、order.html）
   if (req.mode === 'navigate') {
+    // 以「路徑」當快取鍵，忽略 ?no= 等查詢參數；目錄（/）視為 index.html
+    const pageKey = new URL(url.pathname.endsWith('/') ? url.pathname + 'index.html' : url.pathname, url.origin).href;
     event.respondWith((async () => {
       try {
         // cache: 'no-cache'：每次都向伺服器確認是否有新版（GitHub Pages 預設會讓瀏覽器快取 10 分鐘）
         const res = await fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' });
         const cache = await caches.open(PAGE_CACHE);
-        if (res.ok) cache.put('./index.html', res.clone());
+        if (res.ok && sameOriginPage(url)) cache.put(pageKey, res.clone());
         return res;
       } catch {
-        return (await caches.match('./index.html')) || (await caches.match('./')) || Response.error();
+        return (await caches.match(pageKey)) || (await caches.match('./index.html')) || (await caches.match('./')) || Response.error();
       }
     })());
     return;

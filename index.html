@@ -159,6 +159,7 @@
           <li><a href="#gifts"     class="nav-link text-cream-50/90 hover:text-ember-300 transition">冷凍禮盒</a></li>
           <li><a href="#locations" class="nav-link text-cream-50/90 hover:text-ember-300 transition">門市據點</a></li>
           <li><a href="#contact"   class="nav-link text-cream-50/90 hover:text-ember-300 transition">聯絡我們</a></li>
+          <li><a href="order.html" class="nav-link text-cream-50/90 hover:text-ember-300 transition">訂單查詢</a></li>
         </ul>
       </nav>
 
@@ -185,7 +186,8 @@
         <li><a href="#menu"      class="mobile-link flex items-center justify-between py-3 border-b border-wood-100">線上點餐<i data-lucide="chevron-right" class="h-4 w-4 text-wood-300"></i></a></li>
         <li><a href="#gifts"     class="mobile-link flex items-center justify-between py-3 border-b border-wood-100">冷凍禮盒<i data-lucide="chevron-right" class="h-4 w-4 text-wood-300"></i></a></li>
         <li><a href="#locations" class="mobile-link flex items-center justify-between py-3 border-b border-wood-100">門市據點<i data-lucide="chevron-right" class="h-4 w-4 text-wood-300"></i></a></li>
-        <li><a href="#contact"   class="mobile-link flex items-center justify-between py-3">聯絡我們<i data-lucide="chevron-right" class="h-4 w-4 text-wood-300"></i></a></li>
+        <li><a href="#contact"   class="mobile-link flex items-center justify-between py-3 border-b border-wood-100">聯絡我們<i data-lucide="chevron-right" class="h-4 w-4 text-wood-300"></i></a></li>
+        <li><a href="order.html" class="mobile-link flex items-center justify-between py-3">訂單查詢<i data-lucide="chevron-right" class="h-4 w-4 text-wood-300"></i></a></li>
         <li class="pt-2 pb-1"><a href="#menu" class="mobile-link flex w-full items-center justify-center gap-2 rounded-full bg-ember-500 py-3 font-medium text-white">立即點餐</a></li>
       </ul>
     </div>
@@ -558,6 +560,7 @@
         <div>
           <h3 class="font-bold text-cream-50">顧客服務</h3>
           <ul class="mt-4 space-y-2.5 text-sm text-cream-200/70">
+            <li><a href="order.html" class="hover:text-ember-400">訂單查詢</a></li>
             <li><a href="#locations" class="hover:text-ember-400">門市據點</a></li>
             <li><a href="#contact" class="hover:text-ember-400">團購與企業訂餐</a></li>
             <li><button type="button" class="hover:text-ember-400" data-open-policy="privacy">隱私權政策</button></li>
@@ -729,9 +732,14 @@
           <div class="flex justify-between"><span class="text-wood-500">付款方式</span><span id="successPay" class="font-medium"></span></div>
           <div class="flex justify-between border-t border-wood-100 pt-2 text-base"><span class="font-bold">應付總額</span><span id="successTotal" class="font-bold text-ember-600"></span></div>
         </div>
-        <button class="mt-8 inline-flex items-center gap-2 rounded-full bg-wood-800 px-8 py-3.5 font-medium text-cream-50 transition hover:bg-wood-900" data-close-checkout>
-          繼續逛逛
-        </button>
+        <div class="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
+          <a id="successTrack" href="order.html" class="inline-flex items-center gap-2 rounded-full bg-ember-500 px-8 py-3.5 font-medium text-white transition hover:bg-ember-600">
+            <i data-lucide="search" class="h-5 w-5"></i>查詢訂單進度
+          </a>
+          <button class="inline-flex items-center gap-2 rounded-full bg-wood-800 px-8 py-3.5 font-medium text-cream-50 transition hover:bg-wood-900" data-close-checkout>
+            繼續逛逛
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -1238,6 +1246,8 @@
 
     submitOrder(order).then(res => {
       $('#successNo').textContent = res.orderNo;
+      $('#successTrack').href = 'order.html?no=' + encodeURIComponent(res.orderNo);
+      try { localStorage.setItem('maisui-last-order', res.orderNo); } catch (e) {}
       $('#successMethod').textContent = METHOD_LABEL[m];
       $('#successInfo').textContent = m === 'delivery'
         ? `${fd.get('city')}${fd.get('address')}（${fd.get('date') || '盡快出貨'}）`

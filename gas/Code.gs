@@ -5,7 +5,8 @@
  *  - doPost：接收網站結帳資料，驗證後寫入「訂單」「訂單明細」，回傳訂單編號
  *  - 金額以「菜單」工作表為準重新計算（防止前端竄改價格）
  *  - 寄出顧客確認信、門市新訂單通知
- *  - 在「訂單」把狀態改成「可取餐／已出貨／已取消」時，自動通知顧客
+ *  - doGet?order=訂單編號：提供網站「訂單查詢」頁查詢狀態（不回傳任何個資）
+ *  - 訂單狀態：已收到 → 製作中 → 可取餐 → 已完成；改成「可取餐」時自動通知顧客
  *  - 「設定」工作表可一鍵暫停接單、調整運費與免運門檻
  *
  * 第一次使用：在 Apps Script 編輯器選擇 setup 函式並執行，再部署成網頁應用程式。
@@ -29,8 +30,10 @@ const ORDER_HEADERS = [
 ];
 const COL = Object.fromEntries(ORDER_HEADERS.map((h, i) => [h, i + 1]));
 
-const STATUS = ['新訂單', '製作中', '可取餐', '已出貨', '已完成', '已取消'];
-const NOTIFY_STATUS = ['可取餐', '已出貨', '已取消'];
+const STATUS = ['已收到', '製作中', '可取餐', '已完成'];
+const NOTIFY_STATUS = ['可取餐'];
+// 舊版狀態 → 新版狀態（舊訂單查詢時使用）
+const LEGACY_STATUS = { '新訂單': '已收到', '已出貨': '已完成' };
 const METHOD_LABEL = { dine: '內用', takeout: '外帶', delivery: '冷凍宅配' };
 const PAY_OPTIONS = ['店內付款', 'LINE Pay', '信用卡'];
 
@@ -110,7 +113,7 @@ function setup() {
     ['店家名稱', '麥穗鍋貼所', '顯示在通知信中'],
     ['總部通知 Email', Session.getEffectiveUser().getEmail() || '', '所有新訂單都會通知這個信箱（可留空）'],
     ['寄送顧客確認信', '是', '顧客有填 Email 時寄出訂單確認信'],
-    ['狀態變更通知顧客', '是', '狀態改成可取餐／已出貨／已取消時通知顧客'],
+    ['狀態變更通知顧客', '是', '狀態改成可取餐時通知顧客'],
     ['宅配運費', 160, '冷凍宅配的運費'],
     ['免運門檻', 1000, '冷凍宅配滿額免運'],
   ];
@@ -149,7 +152,7 @@ function ensureSheet_(ss, name, headers) {
 
 function addStatusColors_(sh) {
   const range = sh.getRange(2, COL['狀態'], sh.getMaxRows() - 1, 1);
-  const colors = { '新訂單': '#fde2c4', '製作中': '#fff3c4', '可取餐': '#d6f0d0', '已出貨': '#d4e6f7', '已完成': '#e6e6e6', '已取消': '#f6d0d0' };
+  const colors = { '已收到': '#fde2c4', '製作中': '#fff3c4', '可取餐': '#d6f0d0', '已完成': '#e6e6e6' };
   const rules = sh.getConditionalFormatRules().filter(r => !r.getRanges().some(x => x.getColumn() === COL['狀態']));
   Object.keys(colors).forEach(s => rules.push(
     SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo(s).setBackground(colors[s]).setRanges([range]).build()));
@@ -159,8 +162,65 @@ function addStatusColors_(sh) {
 /* =====================================================================
  * 網頁應用程式入口
  * ===================================================================== */
-function doGet() {
+function doGet(e) {
+  const no = e && e.parameter && e.parameter.order;
+  if (no != null) {
+    try {
+      return json_(lookupOrder_(no));
+    } catch (err) {
+      console.error(err && err.stack || err);
+      return json_({ ok: false, error: '系統忙碌中，請稍後再試。' });
+    }
+  }
   return json_({ ok: true, service: 'maisui-orders', accepting: getSettings_()['接單'] !== '關' });
+}
+
+/* =====================================================================
+ * 訂單查詢（網站「訂單查詢」頁使用）
+ * 只憑訂單編號查詢，因此刻意不回傳姓名、手機、Email、地址等個資。
+ * ===================================================================== */
+function lookupOrder_(raw) {
+  const notFound = { ok: false, error: '查無此訂單，請確認訂單編號是否正確。' };
+  const no = String(raw || '').trim().toUpperCase();
+  if (!/^MS\d{6}-\d{3,}$/.test(no)) return notFound;
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const orders = ss.getSheetByName(SHEET.ORDERS);
+  if (!orders || orders.getLastRow() < 2) return notFound;
+  const cell = orders.getRange(2, 1, orders.getLastRow() - 1, 1)
+    .createTextFinder(no).matchEntireCell(true).findNext();
+  if (!cell) return notFound;
+  const row = orders.getRange(cell.getRow(), 1, 1, ORDER_HEADERS.length).getValues()[0];
+  const get = h => row[COL[h] - 1];
+
+  const rawStatus = String(get('狀態') || '').trim();
+  const status = LEGACY_STATUS[rawStatus] || (STATUS.includes(rawStatus) ? rawStatus : '已收到');
+
+  const items = [];
+  const itemSheet = ss.getSheetByName(SHEET.ITEMS);
+  if (itemSheet && itemSheet.getLastRow() > 1) {
+    itemSheet.createTextFinder(no).matchEntireCell(true).findAll()
+      .filter(c => c.getColumn() === 1)
+      .forEach(c => {
+        const r = itemSheet.getRange(c.getRow(), 1, 1, 7).getValues()[0];
+        items.push({ name: String(r[3]), qty: Number(r[5]) || 0, amount: Number(r[6]) || 0 });
+      });
+  }
+
+  const fmtTime = v => v instanceof Date ? Utilities.formatDate(v, 'Asia/Taipei', 'yyyy/MM/dd HH:mm') : String(v || '');
+  return {
+    ok: true,
+    orderNo: no,
+    status,
+    cancelled: rawStatus === '已取消',
+    method: String(get('取餐方式') || ''),
+    createdAt: fmtTime(get('建立時間')),
+    updatedAt: fmtTime(get('狀態更新時間') || get('建立時間')),
+    items,
+    subtotal: Number(get('小計')) || 0,
+    shipping: Number(get('運費')) || 0,
+    total: Number(get('總額')) || 0,
+  };
 }
 
 function doPost(e) {
@@ -227,7 +287,7 @@ function createOrder_(d) {
     const row = [];
     row[COL['訂單編號'] - 1] = orderNo;
     row[COL['建立時間'] - 1] = now;
-    row[COL['狀態'] - 1] = '新訂單';
+    row[COL['狀態'] - 1] = '已收到';
     row[COL['取餐方式'] - 1] = METHOD_LABEL[d.method];
     row[COL['門市'] - 1] = d.method === 'delivery' ? '' : (store ? store.name : d.store);
     row[COL['取餐時間／到貨日'] - 1] = when;
@@ -394,7 +454,7 @@ function notifyStore_(o, settings, store) {
 }
 
 /* =====================================================================
- * 狀態變更：記錄時間，並在可取餐／已出貨／已取消時通知顧客
+ * 狀態變更：記錄時間，並在可取餐時通知顧客
  * （由 setup 建立的可安裝 onEdit 觸發器呼叫）
  * ===================================================================== */
 function onOrderEdit(e) {
@@ -411,10 +471,11 @@ function onOrderEdit(e) {
     if (!NOTIFY_STATUS.includes(status) || !email || settings['狀態變更通知顧客'] === '否') continue;
     const notified = String(row[COL['已通知狀態'] - 1] || '').split(',');
     if (notified.includes(status)) continue;   // 同一個狀態只通知一次
+    const store = row[COL['門市'] - 1];
     const msg = {
-      '可取餐': `您的餐點已經準備好囉！請至 <b>${esc_(row[COL['門市'] - 1])}</b> 取餐，現場告知訂單編號即可。`,
-      '已出貨': '您的冷凍宅配已經出貨，將由黑貓宅急便冷凍配送，請留意收件。',
-      '已取消': '您的訂單已取消。如有疑問，請直接回覆此信或來電門市。',
+      '可取餐': store
+        ? `您的餐點已經準備好囉！請至 <b>${esc_(store)}</b> 取餐，現場告知訂單編號即可。`
+        : '您的冷凍宅配已經準備好，即將由黑貓宅急便冷凍配送，請留意收件。',
     }[status];
     try {
       MailApp.sendEmail({

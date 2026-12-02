@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>訂單查詢｜麥穗鍋貼所 MAISUI</title>
+  <meta name="description" content="輸入訂單編號，查詢麥穗鍋貼所線上訂單的品項、金額與目前狀態。" />
+  <meta name="robots" content="noindex" />
+
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#2c1a10" />
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@1.81.0/dist/umd/lucide.min.js"></script>
+
+  <style>
+    :root {
+      --cream-50: #fffdf8; --cream-100: #fbf6ee; --cream-200: #f4ebdd;
+      --wood-100: #ecdfcf; --wood-300: #c4a27f; --wood-500: #8a5f3c; --wood-700: #5a3a22; --wood-800: #43291a; --wood-900: #2c1a10;
+      --ember-300: #f6b27a; --ember-500: #e5772a; --ember-600: #c95f18;
+      --ok: #059669; --ok-bg: #d1fae5; --bad: #b91c1c; --bad-bg: #fee2e2;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; min-height: 100svh; display: flex; flex-direction: column; background: var(--cream-100); color: var(--wood-900);
+      font-family: "Noto Sans TC", system-ui, sans-serif; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+    a { color: inherit; text-decoration: none; }
+    button, input { font: inherit; color: inherit; }
+    svg { display: block; }
+    .wrap { width: 100%; max-width: 40rem; margin: 0 auto; padding: 0 1rem; }
+
+    /* Header */
+    header { background: var(--wood-900); color: var(--cream-50); }
+    header .wrap { max-width: 64rem; display: flex; align-items: center; justify-content: space-between; height: 4rem; }
+    .logo { display: flex; align-items: center; gap: .625rem; }
+    .logo-mark { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 9999px; background: var(--ember-500); }
+    .logo-mark svg { width: 1.25rem; height: 1.25rem; }
+    .logo b { display: block; font-family: "Noto Serif TC", serif; font-size: 1.125rem; letter-spacing: .05em; line-height: 1.2; }
+    .logo small { display: block; font-size: 10px; letter-spacing: .35em; color: rgba(244,235,221,.8); }
+    .back { display: inline-flex; align-items: center; gap: .375rem; font-size: .875rem; color: rgba(255,253,248,.9); padding: .5rem .875rem; border-radius: 9999px; }
+    .back:hover { background: rgba(255,255,255,.1); color: var(--ember-300); }
+    .back svg { width: 1rem; height: 1rem; }
+
+    main { flex: 1; padding: 2.5rem 0 4rem; }
+    .eyebrow { margin: 0; color: var(--ember-500); font-size: .75rem; letter-spacing: .3em; }
+    h1 { margin: .5rem 0 0; font-family: "Noto Serif TC", serif; font-size: clamp(1.75rem, 5vw, 2.25rem); font-weight: 900; }
+    .lead { margin: .5rem 0 0; color: var(--wood-500); }
+
+    .card { margin-top: 1.5rem; background: var(--cream-50); border: 1px solid var(--wood-100); border-radius: 1.5rem; padding: 1.5rem;
+      box-shadow: 0 10px 30px -12px rgba(67,41,26,.25); }
+    @media (min-width: 640px) { .card { padding: 2rem; } }
+
+    /* Search form */
+    label { display: block; font-size: .875rem; font-weight: 500; margin-bottom: .5rem; }
+    .search { display: flex; gap: .5rem; }
+    .search input { flex: 1; min-width: 0; padding: .75rem 1rem; border: 1px solid var(--wood-100); border-radius: .75rem; background: #fff;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1rem; letter-spacing: .05em; text-transform: uppercase; }
+    .search input:focus { outline: none; border-color: var(--ember-500); box-shadow: 0 0 0 3px rgba(229,119,42,.2); }
+    .search input::placeholder { text-transform: none; color: #9ca3af; letter-spacing: 0; font-family: "Noto Sans TC", sans-serif; }
+    .hint { margin: .5rem 0 0; font-size: .75rem; color: var(--wood-500); }
+
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; padding: .75rem 1.25rem; border: 0; border-radius: 9999px;
+      font-weight: 500; cursor: pointer; white-space: nowrap; transition: background-color .15s, transform .15s; }
+    .btn svg { width: 1.125rem; height: 1.125rem; }
+    .btn:active { transform: scale(.97); }
+    .btn:disabled { cursor: not-allowed; opacity: .6; }
+    .btn:focus-visible { outline: 3px solid rgba(229,119,42,.5); outline-offset: 2px; }
+    .btn-primary { background: var(--ember-500); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--ember-600); }
+    .btn-dark { background: var(--wood-800); color: var(--cream-50); }
+    .btn-dark:hover:not(:disabled) { background: var(--wood-900); }
+    .spin { width: 1.125rem; height: 1.125rem; border-radius: 9999px; border: 2px solid currentColor; border-right-color: transparent; animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(1turn); } }
+
+    /* Message */
+    .msg { margin-top: 1rem; padding: .875rem 1rem; border-radius: .75rem; font-size: .875rem; background: var(--bad-bg); color: var(--bad); }
+
+    /* Result */
+    .result-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .75rem; }
+    .result-head .no { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1.25rem; font-weight: 700; }
+    .muted { color: var(--wood-500); font-size: .875rem; }
+    .badge { display: inline-flex; align-items: center; gap: .375rem; padding: .375rem .875rem; border-radius: 9999px; font-size: .875rem; font-weight: 700; }
+    .badge svg { width: 1rem; height: 1rem; }
+    .badge[data-s="已收到"] { background: #fde2c4; color: #9a4a0d; }
+    .badge[data-s="製作中"] { background: #fff3c4; color: #855f00; }
+    .badge[data-s="可取餐"] { background: var(--ok-bg); color: #065f46; }
+    .badge[data-s="已完成"] { background: #e6e6e6; color: #404040; }
+    .badge[data-s="已取消"] { background: var(--bad-bg); color: var(--bad); }
+
+    /* Progress */
+    .steps { list-style: none; margin: 1.75rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); }
+    .step { position: relative; text-align: center; font-size: .8125rem; color: var(--wood-300); }
+    .step::before { content: ""; position: absolute; top: 1.125rem; left: -50%; width: 100%; height: 3px; background: var(--wood-100); z-index: 0; }
+    .step:first-child::before { display: none; }
+    .dot { position: relative; z-index: 1; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; margin: 0 auto .5rem;
+      border-radius: 9999px; background: var(--cream-200); border: 2px solid var(--wood-100); }
+    .dot svg { width: 1rem; height: 1rem; }
+    .step.done { color: var(--wood-700); }
+    .step.done::before { background: var(--ember-500); }
+    .step.done .dot { background: var(--ember-500); border-color: var(--ember-500); color: #fff; }
+    .step.current { color: var(--ember-600); font-weight: 700; }
+    .step.current .dot { box-shadow: 0 0 0 5px rgba(229,119,42,.2); }
+    .steps.cancelled .step { opacity: .4; }
+
+    .notice { margin-top: 1.25rem; padding: .875rem 1rem; border-radius: .75rem; background: var(--cream-200); font-size: .875rem; color: var(--wood-700); }
+
+    /* Items */
+    h2 { margin: 1.75rem 0 .75rem; font-size: 1rem; font-weight: 700; }
+    .items { list-style: none; margin: 0; padding: 0; }
+    .items li { display: flex; justify-content: space-between; gap: 1rem; padding: .625rem 0; border-bottom: 1px solid var(--wood-100); font-size: .9375rem; }
+    .items li span:last-child { white-space: nowrap; }
+    .sum { margin-top: .75rem; display: grid; gap: .375rem; font-size: .875rem; }
+    .sum div { display: flex; justify-content: space-between; }
+    .sum .total { margin-top: .25rem; padding-top: .625rem; border-top: 1px solid var(--wood-100); font-size: 1.0625rem; font-weight: 700; }
+    .sum .total span:last-child { color: var(--ember-600); }
+
+    .foot { margin-top: 1.75rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
+    .updated { display: flex; align-items: center; gap: .375rem; font-size: .875rem; color: var(--wood-500); }
+    .updated svg { width: 1rem; height: 1rem; }
+    .demo { margin-top: 1rem; font-size: .75rem; color: var(--wood-500); text-align: center; }
+
+    /* Toast */
+    .toast { position: fixed; left: 50%; bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 1rem); opacity: 0;
+      padding: .75rem 1.25rem; border-radius: 9999px; background: var(--wood-900); color: var(--cream-50); font-size: .875rem;
+      box-shadow: 0 10px 25px -5px rgba(0,0,0,.3); transition: opacity .25s, transform .25s; pointer-events: none; z-index: 50; }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    footer { padding: 1.5rem 0; text-align: center; font-size: .75rem; color: var(--wood-500); }
+    [hidden] { display: none !important; }
+    @media (max-width: 420px) { .search { flex-direction: column; } .step { font-size: .75rem; } }
+    @media (prefers-reduced-motion: reduce) { .spin { animation: none; } .toast, .btn { transition: none; } }
+  </style>
+</head>
+
+<body>
+  <header>
+    <div class="wrap">
+      <a href="./" class="logo" aria-label="麥穗鍋貼所 首頁">
+        <span class="logo-mark"><i data-lucide="wheat"></i></span>
+        <span><b>麥穗鍋貼所</b><small>MAISUI POTSTICKER</small></span>
+      </a>
+      <a href="./" class="back"><i data-lucide="arrow-left"></i>回首頁</a>
+    </div>
+  </header>
+
+  <main>
+    <div class="wrap">
+      <p class="eyebrow">ORDER STATUS</p>
+      <h1>訂單查詢</h1>
+      <p class="lead">輸入訂單編號，查看餐點目前的準備進度。</p>
+
+      <form id="searchForm" class="card" novalidate>
+        <label for="orderNo">訂單編號</label>
+        <div class="search">
+          <input id="orderNo" name="orderNo" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false"
+                 placeholder="例如 MS261201-001" maxlength="20" required />
+          <button id="searchBtn" class="btn btn-primary" type="submit"><i data-lucide="search"></i>查詢</button>
+        </div>
+        <p class="hint">訂單編號在下單完成畫面與確認信中都看得到。</p>
+        <div id="msg" class="msg" role="alert" hidden></div>
+      </form>
+
+      <section id="result" class="card" aria-live="polite" hidden>
+        <div class="result-head">
+          <div>
+            <div class="muted">訂單編號</div>
+            <div id="rNo" class="no"></div>
+            <div id="rMeta" class="muted"></div>
+          </div>
+          <span id="rBadge" class="badge"></span>
+        </div>
+
+        <ol id="steps" class="steps" aria-label="訂單進度"></ol>
+        <div id="rNotice" class="notice" hidden></div>
+
+        <h2>訂購品項</h2>
+        <ul id="rItems" class="items"></ul>
+        <div class="sum">
+          <div><span class="muted">小計</span><span id="rSubtotal"></span></div>
+          <div id="rShipRow"><span class="muted">運費</span><span id="rShipping"></span></div>
+          <div class="total"><span>總額</span><span id="rTotal"></span></div>
+        </div>
+
+        <div class="foot">
+          <span class="updated"><i data-lucide="clock"></i>最後更新：<span id="rUpdated"></span></span>
+          <button id="refreshBtn" class="btn btn-dark" type="button"><i data-lucide="refresh-cw"></i>重新查詢</button>
+        </div>
+        <p id="demoNote" class="demo" hidden>目前為示範模式，顯示的是範例資料。</p>
+      </section>
+    </div>
+  </main>
+
+  <footer>© 麥穗鍋貼所 MAISUI POTSTICKER</footer>
+  <div id="toast" class="toast" role="status"></div>
+
+<script>
+(() => {
+  // 與 index.html 的 ORDER_API_URL 保持一致（Google Apps Script 網頁應用程式網址）
+  const ORDER_API_URL = 'https://script.google.com/macros/s/AKfycbzH3U-nxpLyLXqILbjMg3Myiq1HpUSdUr5BJHkYclRjmNzGygJVcy1CFTW-G3BFz8wU5w/exec';
+  const STEPS = ['已收到', '製作中', '可取餐', '已完成'];
+  const STEP_ICON = { '已收到': 'clipboard-check', '製作中': 'chef-hat', '可取餐': 'shopping-bag', '已完成': 'check' };
+  const NOTICE = {
+    '已收到': '我們已收到您的訂單，即將開始準備。',
+    '製作中': '師傅正在為您現包現煎，請稍候。',
+    '可取餐': '餐點已經準備好囉！請告知訂單編號取餐。',
+    '已完成': '訂單已完成，感謝您的訂購，歡迎再次光臨！',
+  };
+  const NO_RE = /^MS\d{6}-\d{3,}$/;
+
+  const $ = s => document.querySelector(s);
+  const fmt = n => 'NT$' + Number(n || 0).toLocaleString('en-US');
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const icons = () => window.lucide && lucide.createIcons();
+  const input = $('#orderNo'), form = $('#searchForm'), result = $('#result'), msg = $('#msg');
+  let current = '', busy = false, toastTimer;
+
+  function toast(text) {
+    const t = $('#toast');
+    t.textContent = text; t.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+  }
+  function showError(text) { msg.textContent = text; msg.hidden = false; }
+  const normalize = v => String(v || '').replace(/\s+/g, '').toUpperCase();
+
+  async function fetchOrder(no) {
+    if (!ORDER_API_URL) {
+      // 示範模式：尚未設定後端網址
+      await new Promise(r => setTimeout(r, 600));
+      const now = new Date(), pad = n => String(n).padStart(2, '0');
+      return { ok: true, demo: true, orderNo: no, status: STEPS[Math.floor(now.getSeconds() / 15)], method: '外帶',
+        createdAt: '', updatedAt: `${now.getFullYear()}/${pad(now.getMonth() + 1)}/${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`,
+        items: [{ name: '招牌黃金鍋貼', qty: 2, amount: 160 }, { name: '酸辣湯', qty: 1, amount: 45 }], subtotal: 205, shipping: 0, total: 205 };
+    }
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 25000);
+    let res;
+    try {
+      const r = await fetch(`${ORDER_API_URL}?order=${encodeURIComponent(no)}&t=${Date.now()}`, { cache: 'no-store', signal: ctrl.signal });
+      res = await r.json();
+    } catch (e) {
+      throw new Error(e.name === 'AbortError' ? '連線逾時，請檢查網路後再試一次。' : '無法連線到訂單系統，請檢查網路後再試一次。');
+    } finally {
+      clearTimeout(timer);
+    }
+    if (!res || !res.ok) throw new Error((res && res.error) || '查詢失敗，請稍後再試。');
+    return res;
+  }
+
+  function render(o) {
+    const status = o.cancelled ? '已取消' : o.status;
+    $('#rNo').textContent = o.orderNo;
+    $('#rMeta').textContent = [o.method, o.createdAt && `下單 ${o.createdAt}`].filter(Boolean).join('・');
+    const badge = $('#rBadge');
+    badge.dataset.s = status;
+    badge.innerHTML = `<i data-lucide="${o.cancelled ? 'ban' : STEP_ICON[status]}"></i>${esc(status)}`;
+
+    const idx = STEPS.indexOf(o.status);
+    const steps = $('#steps');
+    steps.classList.toggle('cancelled', !!o.cancelled);
+    steps.innerHTML = STEPS.map((s, i) => {
+      const cls = [i <= idx ? 'done' : '', i === idx ? 'current' : ''].filter(Boolean).join(' ');
+      return `<li class="step ${cls}"${i === idx ? ' aria-current="step"' : ''}><span class="dot"><i data-lucide="${STEP_ICON[s]}"></i></span>${s}</li>`;
+    }).join('');
+
+    const notice = $('#rNotice');
+    notice.textContent = o.cancelled ? '此訂單已取消，如有疑問請來電門市。' : (NOTICE[o.status] || '');
+    notice.hidden = !notice.textContent;
+
+    $('#rItems').innerHTML = (o.items || []).map(it =>
+      `<li><span>${esc(it.name)} × ${Number(it.qty) || 0}</span><span>${fmt(it.amount)}</span></li>`).join('')
+      || '<li><span class="muted">（無品項資料）</span><span></span></li>';
+    $('#rSubtotal').textContent = fmt(o.subtotal);
+    $('#rShipRow').hidden = !o.shipping;
+    $('#rShipping').textContent = fmt(o.shipping);
+    $('#rTotal').textContent = fmt(o.total);
+    $('#rUpdated').textContent = o.updatedAt || '—';
+    $('#demoNote').hidden = !o.demo;
+    result.hidden = false;
+    icons();
+  }
+
+  function setLoading(btn, on, label, icon) {
+    btn.disabled = on;
+    btn.innerHTML = on ? '<span class="spin" aria-hidden="true"></span>查詢中…' : `<i data-lucide="${icon}"></i>${label}`;
+    icons();
+  }
+
+  async function lookup(no, { refresh = false } = {}) {
+    if (busy) return;
+    msg.hidden = true;
+    if (!NO_RE.test(no)) { showError('訂單編號格式不正確，應為「MS」開頭，例如 MS261201-001。'); input.focus(); return; }
+    busy = true;
+    const btn = refresh ? $('#refreshBtn') : $('#searchBtn');
+    setLoading(btn, true);
+    try {
+      const o = await fetchOrder(no);
+      current = o.orderNo;
+      render(o);
+      try { localStorage.setItem('maisui-last-order', o.orderNo); } catch (e) {}
+      const url = new URL(location.href); url.searchParams.set('no', o.orderNo); history.replaceState(null, '', url);
+      if (refresh) toast('已更新為最新狀態');
+    } catch (e) {
+      if (refresh) toast(e.message); else { result.hidden = true; showError(e.message); }
+    } finally {
+      busy = false;
+      refresh ? setLoading(btn, false, '重新查詢', 'refresh-cw') : setLoading(btn, false, '查詢', 'search');
+    }
+  }
+
+  input.addEventListener('input', () => { const p = input.selectionStart; input.value = input.value.toUpperCase(); input.setSelectionRange(p, p); });
+  form.addEventListener('submit', e => { e.preventDefault(); lookup(normalize(input.value)); });
+  $('#refreshBtn').addEventListener('click', () => current && lookup(current, { refresh: true }));
+
+  // 自動帶入：網址 ?no= 優先，其次是這台裝置上一筆訂單
+  let initial = normalize(new URLSearchParams(location.search).get('no'));
+  if (!initial) { try { initial = normalize(localStorage.getItem('maisui-last-order')); } catch (e) {} }
+  icons();
+  if (initial) { input.value = initial; if (NO_RE.test(initial)) lookup(initial); }
+
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  }
+})();
+</script>
+</body>
+</html>
